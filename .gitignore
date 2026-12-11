@@ -1,0 +1,13 @@
+*.tsv
+*.txt
+*.bed
+*.bim
+*.fam
+*.pgen
+*.pvar
+*.psam
+*.vcf*
+*.CEL
+*.log
+*.png
+*.RData

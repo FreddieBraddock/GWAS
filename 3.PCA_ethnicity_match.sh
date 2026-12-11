@@ -420,6 +420,196 @@ fi
 
 
 ###############################################################################
+# STEP 2C
+# Genetic sex inference from directly genotyped X chromosome
+#
+# Genetic sex is inferred from genotype data only.
+# No case/control phenotype or recorded sex is used to make the call.
+#
+# This runs AFTER optional sample-level QC so that sex inference is performed
+# on the samples actually entering the downstream pipeline.
+###############################################################################
+
+echo ""
+echo "============================================================"
+echo "STEP 2C: GENETIC SEX INFERENCE"
+echo "============================================================"
+
+STAGE02C="${STAGE_DIR}/stage02c_genetic_sex"
+GENETIC_SEX_REPORT="${OUT_DIR}/genetic_sex.tsv"
+
+if stage_done "stage02c" && \
+   pfile_exists "${STAGE02C}" && \
+   [[ -s "${STAGE02C}.sexcheck" ]] && \
+   [[ -s "${GENETIC_SEX_REPORT}" ]]; then
+
+    echo "stage02c_genetic_sex already exists."
+    echo "Skipping Step 2C."
+
+else
+
+    echo "Input for genetic sex inference:"
+    echo "${SAMPLE_QC_INPUT}"
+
+    if ! pfile_exists "${SAMPLE_QC_INPUT}"; then
+        echo "ERROR: genetic-sex input PFILE does not exist:"
+        echo "${SAMPLE_QC_INPUT}"
+        exit 1
+    fi
+
+    echo ""
+    echo "Checking for chromosome-X variants..."
+
+    X_COUNT=$(
+        awk '
+            !/^#/ {
+                c=toupper($1)
+                if (c=="X" || c=="23" || c=="CHRX")
+                    n++
+            }
+            END { print n+0 }
+        ' "${SAMPLE_QC_INPUT}.pvar"
+    )
+
+    echo "Chromosome-X variants found: ${X_COUNT}"
+
+    if [[ "${X_COUNT}" -eq 0 ]]; then
+        echo "ERROR: No chromosome-X variants found in:"
+        echo "${SAMPLE_QC_INPUT}.pvar"
+        exit 1
+    fi
+
+    echo ""
+    echo "Inferring genetic sex from chromosome X..."
+
+    plink2 \
+        --pfile "${SAMPLE_QC_INPUT}" \
+        --split-par hg19 \
+        --impute-sex \
+            max-female-xf=0.20 \
+            min-male-xf=0.80 \
+        --make-pgen \
+        --out "${STAGE02C}"
+
+    if ! pfile_exists "${STAGE02C}"; then
+        echo "ERROR: Step 2C failed to create:"
+        echo "${STAGE02C}"
+        exit 1
+    fi
+
+    if [[ ! -s "${STAGE02C}.sexcheck" ]]; then
+        echo "ERROR: PLINK2 sex-check report was not produced:"
+        echo "${STAGE02C}.sexcheck"
+        exit 1
+    fi
+
+    echo ""
+    echo "Creating clean genetic-sex report..."
+
+    Rscript - \
+        "${STAGE02C}.sexcheck" \
+        "${GENETIC_SEX_REPORT}" <<'RSCRIPT'
+
+args <- commandArgs(trailingOnly = TRUE)
+
+sexcheck <- read.table(
+    args[1],
+    header = TRUE,
+    check.names = FALSE,
+    stringsAsFactors = FALSE
+)
+
+names(sexcheck)[names(sexcheck) == "#FID"] <- "FID"
+
+required <- c(
+    "FID",
+    "IID",
+    "PEDSEX",
+    "SNPSEX",
+    "STATUS",
+    "F"
+)
+
+missing <- setdiff(required, names(sexcheck))
+
+if (length(missing) > 0) {
+    stop(
+        paste(
+            "Missing expected columns from PLINK2 .sexcheck:",
+            paste(missing, collapse = ", ")
+        )
+    )
+}
+
+sexcheck$GENETIC_SEX <- ifelse(
+    sexcheck$SNPSEX == 1,
+    "M",
+    ifelse(
+        sexcheck$SNPSEX == 2,
+        "F",
+        "UNKNOWN"
+    )
+)
+
+sexcheck$SEX_DISCORDANT <- (
+    sexcheck$PEDSEX %in% c(1, 2) &
+    sexcheck$SNPSEX %in% c(1, 2) &
+    sexcheck$PEDSEX != sexcheck$SNPSEX
+)
+
+out <- sexcheck[
+    ,
+    c(
+        "FID",
+        "IID",
+        "PEDSEX",
+        "SNPSEX",
+        "GENETIC_SEX",
+        "F",
+        "STATUS",
+        "SEX_DISCORDANT"
+    )
+]
+
+write.table(
+    out,
+    args[2],
+    sep = "\t",
+    quote = FALSE,
+    row.names = FALSE
+)
+
+cat("\nGenetic sex summary:\n")
+print(table(out$GENETIC_SEX, useNA = "ifany"))
+
+cat("\nSex discordance summary:\n")
+print(table(out$SEX_DISCORDANT, useNA = "ifany"))
+
+RSCRIPT
+
+    echo ""
+    echo "Genetic sex report:"
+    echo "${GENETIC_SEX_REPORT}"
+
+    echo ""
+    echo "Raw PLINK2 sex-check:"
+    echo "${STAGE02C}.sexcheck"
+
+    echo ""
+    echo "IMPORTANT:"
+    echo "No samples are automatically removed because of sex discordance."
+    echo "Unknown/ambiguous genetic sex is retained."
+
+    mark_done "stage02c"
+
+fi
+
+# From this point onward, carry the genotype-inferred SEX field through
+# all downstream PGEN files.
+SAMPLE_QC_INPUT="${STAGE02C}"
+
+
+###############################################################################
 # STEP 3
 # Assign unique variant IDs
 ###############################################################################

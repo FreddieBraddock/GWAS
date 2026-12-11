@@ -33,6 +33,9 @@ BASE_DIR="/home/fbraddock/nas/FreddieBraddock/GWAS/gwas_2025/control_sporadic"
 IMPUTATION_DIR="${BASE_DIR}/output/imputation_vcf/imputed_output"
 
 PHENO="${IMPUTATION_DIR}/phenotype_michigan.txt"
+SEX_COVAR="${IMPUTATION_DIR}/sex_covariate.txt"
+
+FINAL_PSAM="${BASE_DIR}/3_PCA_ethnicity_match/final_ethnicity_matched_SNP_QC.psam"
 
 CHROMS=$(seq 1 22)
 
@@ -87,9 +90,176 @@ COVAR_RANGE="PC1-PC10"   # must match NUM_PCS above
 # PRODUCE PHENOTYPE FILE FOR MICHIGAN GWAS (genome-wide, unchanged)
 # =============================================================
 
-awk 'BEGIN {print "FID IID PHENO"} {print "0", $1"_"$2, $6}' \
-"/home/fbraddock/nas/FreddieBraddock/GWAS/gwas_2025/control_sporadic/merged.fam" \
-> "${PHENO}"
+# ============================================================
+# BUILD PHENOTYPE + GENETIC SEX FROM FINAL MATCHED COHORT
+# ============================================================
+
+echo ""
+echo "============================================================"
+echo "BUILDING FINAL PHENOTYPE AND GENETIC-SEX COVARIATE"
+echo "============================================================"
+
+if [[ ! -s "${FINAL_PSAM}" ]]; then
+    echo "ERROR: Final cohort PSAM not found:"
+    echo "${FINAL_PSAM}"
+    echo ""
+    echo "Run 3.PCA_ethnicity_match.sh through final SNP QC first."
+    exit 1
+fi
+
+Rscript - \
+    "${FINAL_PSAM}" \
+    "${PHENO}" \
+    "${SEX_COVAR}" <<'RSCRIPT'
+
+args <- commandArgs(trailingOnly = TRUE)
+
+PSAM <- args[1]
+PHENO_FILE <- args[2]
+SEX_FILE <- args[3]
+
+psam <- read.table(
+    PSAM,
+    header = TRUE,
+    check.names = FALSE,
+    comment.char = "",
+    stringsAsFactors = FALSE
+)
+
+if ("#FID" %in% names(psam)) {
+    names(psam)[names(psam) == "#FID"] <- "FID"
+}
+
+required <- c(
+    "FID",
+    "IID",
+    "SEX",
+    "PHENO1"
+)
+
+missing <- setdiff(required, names(psam))
+
+if (length(missing) > 0) {
+    stop(
+        paste(
+            "Final PSAM is missing:",
+            paste(missing, collapse = ", ")
+        )
+    )
+}
+
+psam$FID <- as.character(psam$FID)
+psam$IID <- as.character(psam$IID)
+
+sample_key <- paste(
+    psam$FID,
+    psam$IID,
+    sep = "_"
+)
+
+if (anyDuplicated(sample_key)) {
+    stop("Duplicate FID_IID sample IDs found in final PSAM.")
+}
+
+if (!all(psam$PHENO1 %in% c(1, 2))) {
+    bad <- unique(psam$PHENO1[
+        !psam$PHENO1 %in% c(1, 2)
+    ])
+
+    stop(
+        paste(
+            "Unexpected PHENO1 values:",
+            paste(bad, collapse = ", ")
+        )
+    )
+}
+
+# ------------------------------------------------------------
+# PHENOTYPE
+#
+# Preserve the existing case/control definition:
+#   PHENO1 = 1 -> control
+#   PHENO1 = 2 -> case
+#
+# Michigan/GWAS uses FID_IID as IID.
+# ------------------------------------------------------------
+
+pheno <- data.frame(
+    FID = 0,
+    IID = sample_key,
+    PHENO = psam$PHENO1
+)
+
+write.table(
+    pheno,
+    PHENO_FILE,
+    sep = "\t",
+    quote = FALSE,
+    row.names = FALSE
+)
+
+# ------------------------------------------------------------
+# GENETIC SEX
+#
+# PLINK coding:
+#   1 = male
+#   2 = female
+#   0 = unknown
+# ------------------------------------------------------------
+
+sex <- data.frame(
+    FID = 0,
+    IID = sample_key,
+    GENETIC_SEX = ifelse(
+        psam$SEX %in% c(1, 2),
+        psam$SEX,
+        0
+    )
+)
+
+write.table(
+    sex,
+    SEX_FILE,
+    sep = "\t",
+    quote = FALSE,
+    row.names = FALSE
+)
+
+cat("\nFinal cohort:\n")
+cat("  Samples:", nrow(psam), "\n")
+
+cat("\nPhenotype:\n")
+print(table(psam$PHENO1))
+
+cat("\nGenetic sex:\n")
+print(
+    table(
+        sex$GENETIC_SEX,
+        useNA = "ifany"
+    )
+)
+
+cat("\nOutput files:\n")
+cat("  ", PHENO_FILE, "\n")
+cat("  ", SEX_FILE, "\n")
+
+RSCRIPT
+
+echo ""
+echo "Phenotype file:"
+echo "${PHENO}"
+
+echo ""
+echo "Genetic-sex covariate:"
+echo "${SEX_COVAR}"
+
+echo ""
+echo "Phenotype preview:"
+head "${PHENO}"
+
+echo ""
+echo "Genetic-sex preview:"
+head "${SEX_COVAR}"
 
 echo ""
 echo "============================================================"
@@ -329,6 +499,123 @@ echo ""
 echo "PCA complete:"
 ls -lh "${PCA_EIGENVEC}"
 
+
+# ============================================================
+# VALIDATE FINAL GWAS SAMPLE IDs
+# ============================================================
+
+echo ""
+echo "============================================================"
+echo "VALIDATING GWAS SAMPLE IDS"
+echo "============================================================"
+
+Rscript - \
+    "${MERGED_QC}.psam" \
+    "${PHENO}" \
+    "${SEX_COVAR}" \
+    "${PCA_EIGENVEC}" <<'RSCRIPT'
+
+args <- commandArgs(trailingOnly = TRUE)
+
+read_table <- function(file) {
+
+    x <- read.table(
+        file,
+        header = TRUE,
+        check.names = FALSE,
+        comment.char = "",
+        stringsAsFactors = FALSE
+    )
+
+    if ("#FID" %in% names(x)) {
+        names(x)[names(x) == "#FID"] <- "FID"
+    }
+
+    if (!all(c("FID", "IID") %in% names(x))) {
+        stop(
+            paste(
+                "Missing FID/IID in:",
+                file
+            )
+        )
+    }
+
+    x$FID <- as.character(x$FID)
+    x$IID <- as.character(x$IID)
+
+    x
+}
+
+GENO <- read_table(args[1])
+PHENO <- read_table(args[2])
+SEX <- read_table(args[3])
+PCA <- read_table(args[4])
+
+key <- function(x) {
+    paste(
+        x$FID,
+        x$IID,
+        sep = "\t"
+    )
+}
+
+G <- key(GENO)
+P <- key(PHENO)
+S <- key(SEX)
+C <- key(PCA)
+
+cat("Genotype samples:      ", length(G), "\n")
+cat("Phenotype samples:     ", length(P), "\n")
+cat("Sex covariate samples: ", length(S), "\n")
+cat("PCA samples:           ", length(C), "\n")
+
+if (anyDuplicated(G))
+    stop("Duplicate genotype sample IDs.")
+
+if (anyDuplicated(P))
+    stop("Duplicate phenotype sample IDs.")
+
+if (anyDuplicated(S))
+    stop("Duplicate sex-covariate sample IDs.")
+
+if (anyDuplicated(C))
+    stop("Duplicate PCA sample IDs.")
+
+missing_pheno <- !G %in% P
+missing_sex   <- !G %in% S
+missing_pca   <- !G %in% C
+
+cat(
+    "Missing phenotype:     ",
+    sum(missing_pheno),
+    "\n"
+)
+
+cat(
+    "Missing genetic sex:   ",
+    sum(missing_sex),
+    "\n"
+)
+
+cat(
+    "Missing PCA:           ",
+    sum(missing_pca),
+    "\n"
+)
+
+if (any(missing_pheno))
+    stop("Some GWAS genotype samples have no phenotype.")
+
+if (any(missing_sex))
+    stop("Some GWAS genotype samples have no genetic-sex record.")
+
+if (any(missing_pca))
+    stop("Some GWAS genotype samples have no PCA covariates.")
+
+cat("\nFINAL SAMPLE-ID VALIDATION: PASS\n")
+
+RSCRIPT
+
 # ============================================================
 # STEP 4 -- GENOME-WIDE GWAS WITH PCA COVARIATES
 # ============================================================
@@ -344,6 +631,8 @@ plink2 \
     --pheno-name PHENO \
     --covar "${PCA_EIGENVEC}" \
     --covar-name "${COVAR_RANGE}" \
+    --covar "${SEX_COVAR}" \
+    --covar-name GENETIC_SEX \
     --covar-variance-standardize \
     --glm hide-covar firth-fallback \
     --out "${OUT}"
