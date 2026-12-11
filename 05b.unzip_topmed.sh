@@ -5,7 +5,7 @@ set -uo pipefail
 ###############################################################################
 # 5b. CHECK + UNZIP the TOPMed/Michigan imputation download
 #
-# Usage:  bash 5b.unzip_topmed.sh
+# Usage:  bash 05b.unzip_topmed.sh
 #         (defaults: zips in /home/fbraddock/rdss_KC/KC_GWAS, output to
 #          /home/fbraddock/rdss_KC/KC_GWAS/imputed_output; optionally give
 #          <zip folder> <destination folder> as arguments)
@@ -20,7 +20,7 @@ set -uo pipefail
 # "unzip" in your setup).
 ###############################################################################
 
-# Defaults (so "bash 5b.unzip_topmed.sh" is enough); both can still be given as arguments.
+# Defaults (so "bash 05b.unzip_topmed.sh" is enough); both can still be given as arguments.
 SRC="${1:-/home/fbraddock/rdss_KC/KC_GWAS}"
 DEST="${2:-/home/fbraddock/rdss_KC/KC_GWAS/imputed_output}"
 # md5 of all 22 zips already passed, so skip it by default (SKIP_MD5=0 to run it again)

@@ -5,7 +5,7 @@ set -euo pipefail
 # 11. SELECT ANCESTRY-MATCHED CONTROLS FOR THE FAMILIAL SAMPLES
 #
 # Problem: the 2,840 controls were matched to the 284 sporadic cases on PC1/PC2
-# (2.PCA_ethnicity_match.r), so they sit around the sporadic cases. Several
+# (02.match_controls_pca.r), so they sit around the sporadic cases. Several
 # familial samples lie where there are almost no selected controls.
 #
 # What this does (same logic as script 2, but for the familial samples):

@@ -103,7 +103,7 @@ if [[ ! -s "${FINAL_PSAM}" ]]; then
     echo "ERROR: Final cohort PSAM not found:"
     echo "${FINAL_PSAM}"
     echo ""
-    echo "Run 3.PCA_ethnicity_match.sh through final SNP QC first."
+    echo "Run 03.qc_matching_imputation_vcf.sh through final SNP QC first."
     exit 1
 fi
 

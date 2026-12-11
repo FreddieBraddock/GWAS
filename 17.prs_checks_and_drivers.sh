@@ -5,11 +5,11 @@ set -euo pipefail
 # 17. WHICH VARIANTS DRIVE THE PRS IN THE FAMILIES?
 #
 # Usage:
-#   bash 17.prs_driver_snps.sh                 all families (default): one summary table
-#   FAMILY=fam_13 bash 17.prs_driver_snps.sh   one family in detail (top variants, 1-Mb windows)
-#   MODE=platform bash 17.prs_driver_snps.sh   WGS-vs-array check (typed-only score, heterozygosity, batch)
-#   MODE=c2 bash 17.prs_driver_snps.sh         local (nearest-control) standardisation: does the family grouping hold?
-#   MODE=data bash 17.prs_driver_snps.sh       duplicates, kinship groups vs your family IDs, sex
+#   bash 17.prs_checks_and_drivers.sh                 all families (default): one summary table
+#   FAMILY=fam_13 bash 17.prs_checks_and_drivers.sh   one family in detail (top variants, 1-Mb windows)
+#   MODE=platform bash 17.prs_checks_and_drivers.sh   WGS-vs-array check (typed-only score, heterozygosity, batch)
+#   MODE=c2 bash 17.prs_checks_and_drivers.sh         local (nearest-control) standardisation: does the family grouping hold?
+#   MODE=data bash 17.prs_checks_and_drivers.sh       duplicates, kinship groups vs your family IDs, sex
 #
 # The PRS is (an average of) beta_i x [effect-allele count_i] over the clumped variants.
 # So a family's excess score over its controls splits exactly into per-variant parts:
@@ -53,7 +53,7 @@ for f in "${BASE_MATCHED}" "${FAM_TSV}" "${CLUSTER_TSV}" "${FAMSUM}" "${PRS_DIR}
 done
 ###############################################################################
 # MODE=platform : IS THE FAMILIAL ELEVATION A WGS-vs-ARRAY ARTEFACT?
-#   MODE=platform bash 17.prs_driver_snps.sh
+#   MODE=platform bash 17.prs_checks_and_drivers.sh
 #   (optional) BATCH_FILE=<tsv: IID <tab> batch>  tests whether the high families share a sequencing batch
 #
 # Background: the 58 familial WGS samples were re-genotyped at the array sites from the gVCFs (script 9)
@@ -241,7 +241,7 @@ fi
 
 ###############################################################################
 # MODE=c2 : DOES THE FAMILY CLASSIFICATION DEPEND ON HOW CLUSTER C2 IS STANDARDISED?
-#   MODE=c2 bash 17.prs_driver_snps.sh      (optional: K_FAM=50 K_SPOR=100 KNN_PCS=10)
+#   MODE=c2 bash 17.prs_checks_and_drivers.sh      (optional: K_FAM=50 K_SPOR=100 KNN_PCS=10)
 # The within-cluster z compares a case with ALL controls of its cluster. In a cluster where the score
 # varies a lot with ancestry (C2), that SD is too wide and z is compressed. This mode instead compares
 # each sample with its K NEAREST controls in PC space (same set; a control never counts itself), which
@@ -337,7 +337,7 @@ fi
 
 ###############################################################################
 # MODE=data : DATA CLEAN-UP CHECKS (duplicates, families vs your records, sex)
-#   MODE=data bash 17.prs_driver_snps.sh
+#   MODE=data bash 17.prs_checks_and_drivers.sh
 #   (optional) FAMILY_FILE=<tsv: sample IID <tab> your family ID>   compares kinship groups with your pedigrees
 #   (optional) SEX_FILE=<tsv: sample IID <tab> sex 1=male 2=female>  if combined_qc.psam has no sex
 # D1 KING on ALL 3,751 samples: duplicates / twins (kinship >= 0.354) within and BETWEEN groups

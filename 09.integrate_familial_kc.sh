@@ -2,13 +2,13 @@
 set -euo pipefail
 
 ###############################################################################
-# 8. INTEGRATE FAMILIAL KC (WGS, hg19) WITH SPORADIC KC + UKB CONTROLS (ARRAY)
+# 9. INTEGRATE FAMILIAL KC (WGS, hg19) WITH SPORADIC KC + UKB CONTROLS (ARRAY)
 #
 # Aim: harmonise the familial WGS PLINK dataset to the existing sporadic/control
 # dataset and keep ONLY the variants present in both, so that all three groups
 # (familial, sporadic, controls) can be scored with the same variants.
 #
-# Conventions inherited from the existing pipeline (3.PCA_ethnicity_match.sh):
+# Conventions inherited from the existing pipeline (03.qc_matching_imputation_vcf.sh):
 #   - hg19, bare chromosome names (1..22, no "chr")
 #   - variant IDs are CHR:POS:REF:ALT
 #   - the sporadic/control dataset is NOT modified: its IDs are the reference

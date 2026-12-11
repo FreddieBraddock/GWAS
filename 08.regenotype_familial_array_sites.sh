@@ -2,7 +2,7 @@
 set -euo pipefail
 
 ###############################################################################
-# 9. RE-GENOTYPE THE FAMILIAL WGS SAMPLES AT THE ARRAY SITES, FROM THE gVCFs
+# 8. RE-GENOTYPE THE FAMILIAL WGS SAMPLES AT THE ARRAY SITES, FROM THE gVCFs
 #
 # Why: the existing 59-sample merged VCF has no 0/0 genotypes at all (hom-ref
 # calls were turned into ./.), so ~66% of genotypes at array SNPs are missing.
@@ -18,10 +18,10 @@ set -euo pipefail
 #      pair, writes it back with the ARRAY's hg19 chrom/pos/ID
 #   5. Converts to PLINK1 (familial_KC_arraysites.{bed,bim,fam})
 #
-# Then run 8.integrate_familial_KC.sh on the new bfile:
+# Then run 09.integrate_familial_kc.sh on the new bfile:
 #   FAM_BFILE=<REGEN_DIR>/familial_KC_arraysites \
 #   OUT_DIR=<BASE>/4_familial_integration_regeno \
-#   bash 8.integrate_familial_KC.sh
+#   bash 09.integrate_familial_kc.sh
 #
 # Resumable per chromosome (skips chromosomes whose GATK output exists).
 # UNTESTED against your data. Run it in tmux/screen, it will take a while.

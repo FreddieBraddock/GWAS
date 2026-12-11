@@ -11,7 +11,7 @@ set -euo pipefail
 #           SNP QC, genetic sex, unique IDs chr:pos:ref:alt, deduplicated,
 #           normalised against hg19)
 #
-# Steps (mirrors 3.PCA_ethnicity_match.sh steps 9.5, 12 and 13):
+# Steps (mirrors 03.qc_matching_imputation_vcf.sh steps 9.5, 12 and 13):
 #   1. KING relatedness: new controls vs each other and vs the existing
 #      3,124 samples (cases + controls). New controls that are related
 #      (kinship >= 0.0884, i.e. 2nd degree or closer) are removed.

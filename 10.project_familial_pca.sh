@@ -4,12 +4,12 @@ set -euo pipefail
 ###############################################################################
 # 10. PROJECT THE FAMILIAL SAMPLES ONTO THE EXISTING ANCESTRY PCs
 #
-# Why projection and not a re-run of 1.PCA_ethnicity_match.sh:
+# Why projection and not a re-run of 01b.pca_ld_prune_for_matching.sh:
 #   - the controls were matched on PC1/PC2 and the matched cohort was imputed;
 #     re-running the PCA with familial samples in it would change the PCs and
 #     the matching, which would mean re-imputing new controls
 #   - the familial samples are related; related samples distort a PCA computed
-#     on them, so (as in 3.PCA_ethnicity_match.sh) PCs come from the unrelated
+#     on them, so (as in 03.qc_matching_imputation_vcf.sh) PCs come from the unrelated
 #     reference and everyone else is projected with --score
 #
 # What this does:
@@ -22,7 +22,7 @@ set -euo pipefail
 #      (keep PHENO1 as the case/control column for plink2 and PRSice; plink2
 #       reads 0 as MISSING, so GROUP must never be used as the phenotype)
 #   4. Projects familial AND sporadic/control samples with the identical
-#      --score recipe used in 3.PCA_ethnicity_match.sh (step 6.6c), on the
+#      --score recipe used in 03.qc_matching_imputation_vcf.sh (step 6.6c), on the
 #      variants both datasets share
 #   5. Checks the projection reproduces your existing PCs for the controls,
 #      then plots familial vs sporadic vs controls
