@@ -19,7 +19,7 @@ OUT_DIR="/home/fbraddock/nas/FreddieBraddock/GWAS/gwas_2025/control_sporadic/out
 # 1. Set Michigan ZIP password
 # ============================================================
 
-ZIP_PASSWORD="REMOVED"
+read -r -s -p "ZIP password: " ZIP_PASSWORD; echo
 
 # ============================================================
 # 2. Set up output directory
